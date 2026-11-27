@@ -63,6 +63,17 @@
   --float-line: rgba(92, 156, 56, 0.22);
   --hud-bg: rgba(246, 250, 243, 0.72);
   --hud-line: rgba(92, 156, 56, 0.30);
+
+  /* ---------- 背景插画与毛玻璃 ---------- */
+  --glass-side: rgba(234, 241, 228, 0.78);
+  --glass-head: rgba(245, 248, 242, 0.66);
+  --glass-panel: rgba(255, 255, 255, 0.56);
+  --glass-panel-strong: rgba(255, 255, 255, 0.68);
+  --glass-sunken: rgba(229, 236, 224, 0.44);
+  --nahida-bg-opacity: 0.42;
+  --nahida-bg-filter: saturate(1.02);
+  --nahida-glow: radial-gradient(circle at 75% 24%, rgba(164, 226, 136, 0.16), transparent 55%),
+    radial-gradient(circle at 18% 82%, rgba(214, 190, 118, 0.10), transparent 50%);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -120,6 +131,16 @@
     --float-line: rgba(120, 190, 67, 0.22);
     --hud-bg: rgba(21, 28, 20, 0.72);
     --hud-line: rgba(120, 190, 67, 0.32);
+
+    --glass-side: rgba(16, 22, 15, 0.80);
+    --glass-head: rgba(21, 28, 20, 0.66);
+    --glass-panel: rgba(24, 33, 23, 0.56);
+    --glass-panel-strong: rgba(28, 38, 27, 0.68);
+    --glass-sunken: rgba(17, 24, 16, 0.46);
+    --nahida-bg-opacity: 0.30;
+    --nahida-bg-filter: brightness(0.76) saturate(0.92);
+    --nahida-glow: radial-gradient(circle at 75% 24%, rgba(120, 190, 67, 0.14), transparent 55%),
+      radial-gradient(circle at 18% 82%, rgba(223, 183, 100, 0.08), transparent 50%);
   }
 }
 
@@ -291,4 +312,84 @@ button.danger:hover:not(:disabled),
     --timer-status: var(--muted);
     --timer-over: var(--warn);
   }
+}
+
+/* ==========================================================================
+   主窗口纳西妲氛围背景与毛玻璃面板（仅作用在 .app，不影响悬浮窗与顶部计时条）
+   ========================================================================== */
+
+.app {
+  position: relative;
+  isolation: isolate;
+}
+
+.app::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: var(--nahida-glow);
+}
+
+.app::after {
+  content: '';
+  position: fixed;
+  top: env(titlebar-area-height, 0px);
+  right: 0;
+  bottom: 0;
+  left: 180px;
+  pointer-events: none;
+  z-index: 0;
+  background-image: url('./assets/nahida-bg.png');
+  background-repeat: no-repeat;
+  background-position: center var(--nahida-bg-y, 14%);
+  background-size: cover;
+  opacity: var(--nahida-bg-opacity);
+  filter: var(--nahida-bg-filter);
+  will-change: background-position;
+}
+
+.app > .sidebar,
+.app > .content {
+  position: relative;
+  z-index: 1;
+}
+
+.app .sidebar {
+  background: var(--glass-side);
+  backdrop-filter: blur(10px);
+}
+
+.app .page-head,
+.app .timeline-head {
+  background: var(--glass-head);
+  backdrop-filter: blur(8px);
+}
+
+.app .pool,
+.app .cal-side,
+.app .detail {
+  background: var(--glass-panel);
+  backdrop-filter: blur(8px);
+}
+
+.app .pool-item,
+.app .cal-cell,
+.app .rule-card,
+.app .task-row,
+.app .chart-card,
+.app .report-card,
+.app .kpi,
+.app .agenda-item {
+  background: var(--glass-panel-strong);
+  backdrop-filter: blur(6px);
+}
+
+.app .cal-cell.is-out {
+  background: var(--glass-sunken);
+}
+
+.app .col-entry {
+  background: color-mix(in srgb, var(--glass-panel) 50%, transparent);
 }
