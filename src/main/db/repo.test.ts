@@ -17,7 +17,7 @@ afterEach(() => db.close())
 describe('schema', () => {
   it('迁移可重复执行，并预置默认大类', () => {
     migrate(db)
-    expect(db.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 11 })
+    expect(db.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: 12 })
     expect(repo.listCategories().map((c) => c.name)).toEqual(['学习', '课程作业', '项目', '生活', '娱乐'])
   })
 
@@ -74,11 +74,12 @@ describe('schema', () => {
     }
     for (let attempt = 0; attempt < 2; attempt++) {
       migrate(db)
-      expect(db.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: Math.max(version, 11) })
+      expect(db.prepare('PRAGMA user_version').get()).toMatchObject({ user_version: Math.max(version, 12) })
       expect(db.prepare('SELECT id FROM background_image').all()).toEqual([])
-      const rows = db.prepare('SELECT id, location, updated_at FROM plan_blocks').all()
+      const rows = db.prepare('SELECT id, location, updated_at, course_id, fixed FROM plan_blocks').all()
       expect(Object.fromEntries(rows.map((r) => [r.id, r.location]))).toEqual(expected)
       expect(rows.every((r) => r.updated_at === 'original')).toBe(true)
+      expect(rows.every((r) => Boolean(r.fixed) === Boolean(r.course_id))).toBe(true)
       expect(db.prepare('SELECT value FROM reminder_dismissals').all()).toEqual(reminders ? [{ value: 'keep-me' }] : [])
       expect(db.prepare('SELECT id, text FROM planner_habits').all()).toEqual(habits ? [{ id: 'keep-habit', text: '原有习惯' }] : [])
     }

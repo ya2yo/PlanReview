@@ -30,6 +30,23 @@ const createBackgroundImage = `
   ) STRICT;
 `
 
+const createScheduleRules = `
+  CREATE TABLE IF NOT EXISTS schedule_rules (
+    id          TEXT PRIMARY KEY,
+    title       TEXT NOT NULL,
+    category_id TEXT REFERENCES categories(id) ON DELETE SET NULL,
+    location    TEXT NOT NULL DEFAULT '',
+    freq        TEXT NOT NULL CHECK (freq IN ('daily', 'weekly')),
+    weekdays    TEXT NOT NULL DEFAULT '[]',
+    start_clock TEXT NOT NULL,
+    end_clock   TEXT NOT NULL,
+    start_date  TEXT NOT NULL,
+    end_date    TEXT NOT NULL,
+    remind      INTEGER NOT NULL DEFAULT 1,
+    updated_at  TEXT NOT NULL
+  );
+`
+
 // 按顺序执行的迁移；PRAGMA user_version 记录已执行到第几条。
 // 主键用 UUID、每行带 updated_at，方便以后做多端同步。
 const migrations: (string | ((db: DatabaseSync) => void))[] = [
@@ -202,7 +219,9 @@ const migrations: (string | ((db: DatabaseSync) => void))[] = [
   // M10：地点列及逐次地点回填，并修复同版本号的不同旧库结构。
   reconcilePlanLocations,
   // M11：图片单独存放，避免提醒和其他窗口刷新时反复读取大字段。
-  createBackgroundImage
+  createBackgroundImage,
+  // M12：固定日程标记、到点提醒开关与重复日程规则表。
+  reconcileFixedSchedules
 ]
 
 // 默认大类颜色：按固定顺序取自经过色盲校验的分类色板（相邻两色在各类色觉下都能分清）
@@ -234,6 +253,7 @@ export function migrate(db: DatabaseSync): void {
   if (current >= 10) inTransaction(db, () => {
     reconcilePlanLocations(db)
     if (current >= 11) db.exec(createBackgroundImage)
+    if (current >= 12) reconcileFixedSchedules(db)
   })
 }
 
@@ -248,12 +268,35 @@ function inTransaction(db: DatabaseSync, change: () => void): void {
   }
 }
 
+function hasColumn(db: DatabaseSync, table: string, name: string): boolean {
+  return !!db.prepare(`SELECT 1 FROM pragma_table_info('${table}') WHERE name = ?`).get(name)
+}
+
 function reconcilePlanLocations(db: DatabaseSync): void {
   db.exec(createReminderDismissals + createPlannerHabits)
-  if (!db.prepare("SELECT 1 FROM pragma_table_info('plan_blocks') WHERE name = 'location'").get()) {
+  if (!hasColumn(db, 'plan_blocks', 'location')) {
     db.exec("ALTER TABLE plan_blocks ADD COLUMN location TEXT NOT NULL DEFAULT ''")
   }
   backfillPlanLocations(db)
+}
+
+function reconcileFixedSchedules(db: DatabaseSync): void {
+  reconcilePlanLocations(db)
+  db.exec(createScheduleRules)
+  if (!hasColumn(db, 'plan_blocks', 'fixed')) {
+    db.exec('ALTER TABLE plan_blocks ADD COLUMN fixed INTEGER NOT NULL DEFAULT 0')
+  }
+  if (!hasColumn(db, 'plan_blocks', 'remind')) {
+    db.exec('ALTER TABLE plan_blocks ADD COLUMN remind INTEGER NOT NULL DEFAULT 0')
+  }
+  if (!hasColumn(db, 'plan_blocks', 'rule_id')) {
+    db.exec('ALTER TABLE plan_blocks ADD COLUMN rule_id TEXT REFERENCES schedule_rules(id) ON DELETE CASCADE')
+  }
+  if (!hasColumn(db, 'courses', 'remind')) {
+    db.exec('ALTER TABLE courses ADD COLUMN remind INTEGER NOT NULL DEFAULT 0')
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS idx_plan_blocks_rule ON plan_blocks(rule_id);')
+  db.exec('UPDATE plan_blocks SET fixed = 1 WHERE course_id IS NOT NULL AND fixed = 0;')
 }
 
 function seedCategories(db: DatabaseSync): void {

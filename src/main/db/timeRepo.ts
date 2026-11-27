@@ -27,10 +27,13 @@ interface BlockRow {
   end_at: string
   location?: string | null
   course_id: string | null
+  rule_id?: string | null
+  fixed?: number | null
+  remind?: number | null
   course_location: string | null
 }
 
-interface EntryRow extends Omit<BlockRow, 'end_at' | 'task_status' | 'course_id' | 'course_location'> {
+interface EntryRow extends Omit<BlockRow, 'end_at' | 'task_status' | 'course_id' | 'rule_id' | 'fixed' | 'remind' | 'course_location'> {
   plan_block_id: string | null
   end_at: string | null
   source: TimeEntry['source']
@@ -60,6 +63,9 @@ function toBlock(r: BlockRow): PlanBlock {
     startAt: r.start_at,
     endAt: r.end_at,
     courseId: r.course_id,
+    ruleId: r.rule_id ?? null,
+    fixed: Boolean(r.fixed || r.course_id),
+    remind: Boolean(r.remind),
     location: r.location || r.course_location || ''
   }
 }
@@ -183,10 +189,10 @@ export class TimeRepo {
     return this.listBlocks(from, to).filter(countsTowardPlan)
   }
 
-  /** 区间内是否存在自主计划（不含课表） */
+  /** 区间内是否存在自主计划（不含固定日程与课表） */
   hasPlannedWork(from: string, to: string): boolean {
     return !!this.db
-      .prepare('SELECT 1 FROM plan_blocks WHERE course_id IS NULL AND start_at < ? AND end_at > ? LIMIT 1')
+      .prepare('SELECT 1 FROM plan_blocks WHERE course_id IS NULL AND fixed = 0 AND start_at < ? AND end_at > ? LIMIT 1')
       .get(iso(to, '结束'), iso(from, '开始'))
   }
 
@@ -200,7 +206,7 @@ export class TimeRepo {
 
   /** 所有计入自主计划的时段开始时刻（用于计算活跃周） */
   workBlockStartTimes(): string[] {
-    const rows = this.db.prepare('SELECT start_at AS t FROM plan_blocks WHERE course_id IS NULL').all() as { t: string }[]
+    const rows = this.db.prepare('SELECT start_at AS t FROM plan_blocks WHERE course_id IS NULL AND fixed = 0').all() as { t: string }[]
     return rows.map((r) => r.t)
   }
 
@@ -222,19 +228,21 @@ export class TimeRepo {
     const { taskId, title, categoryId } = this.subject(input)
     const [s, e] = this.range(input.startAt, input.endAt)
     const location = input.location?.trim() ?? ''
+    const fixed = taskId ? 0 : input.fixed ? 1 : 0
+    const remind = fixed && input.remind ? 1 : 0
     const id = crypto.randomUUID()
     this.db
       .prepare(
-        `INSERT INTO plan_blocks (id, task_id, title, category_id, start_at, end_at, location, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO plan_blocks (id, task_id, title, category_id, start_at, end_at, location, fixed, remind, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(id, taskId, title, categoryId, s, e, location, this.nowIso())
+      .run(id, taskId, title, categoryId, s, e, location, fixed, remind, this.nowIso())
     // 排进计划的收件箱任务视为已整理
     if (taskId) this.db.prepare(`UPDATE tasks SET status = 'active' WHERE id = ? AND status = 'inbox'`).run(taskId)
     return this.getBlock(id)!
   }
 
-  /** 复制独立的计划行，不复制实际记录；保留课表关联及该块的地点。 */
+  /** 复制独立的计划行，不复制实际记录；保留课表关联、固定标记、提醒及该块的地点。 */
   copyBlock(id: string, startAt: string): PlanBlock {
     const source = this.getBlock(id)
     if (!source) throw new Error('计划不存在')
@@ -243,8 +251,8 @@ export class TimeRepo {
     const [, end] = this.range(start, new Date(Date.parse(start) + duration).toISOString())
     const newId = crypto.randomUUID()
     this.db.prepare(`
-      INSERT INTO plan_blocks (id, task_id, title, category_id, start_at, end_at, updated_at, course_id, location)
-      SELECT ?, task_id, title, category_id, ?, ?, ?, course_id, location FROM plan_blocks WHERE id = ?
+      INSERT INTO plan_blocks (id, task_id, title, category_id, start_at, end_at, updated_at, course_id, location, fixed, remind)
+      SELECT ?, task_id, title, category_id, ?, ?, ?, course_id, location, fixed, remind FROM plan_blocks WHERE id = ?
     `).run(newId, start, end, this.nowIso(), id)
     return this.getBlock(newId)!
   }
@@ -260,12 +268,14 @@ export class TimeRepo {
     const { taskId, title, categoryId } = this.subject(merged)
     const [s, e] = this.range(patch.startAt ?? cur.startAt, patch.endAt ?? cur.endAt)
     const location = patch.location !== undefined ? patch.location.trim() : cur.location
+    const fixed = taskId ? 0 : (patch.fixed !== undefined ? patch.fixed : cur.fixed) ? 1 : 0
+    const remind = fixed ? ((patch.remind !== undefined ? patch.remind : cur.remind) ? 1 : 0) : 0
     this.db
       .prepare(
-        `UPDATE plan_blocks SET task_id = ?, title = ?, category_id = ?, start_at = ?, end_at = ?, location = ?, updated_at = ?
+        `UPDATE plan_blocks SET task_id = ?, title = ?, category_id = ?, start_at = ?, end_at = ?, location = ?, fixed = ?, remind = ?, updated_at = ?
          WHERE id = ?`
       )
-      .run(taskId, title, categoryId, s, e, location, this.nowIso(), id)
+      .run(taskId, title, categoryId, s, e, location, fixed, remind, this.nowIso(), id)
     return this.getBlock(id)!
   }
 

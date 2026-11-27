@@ -46,7 +46,7 @@ export interface Settings {
   backgroundOpacity: number
 }
 
-export type ReminderKind = 'session-end' | 'sleep-lead' | 'sleep' | 'leave' | 'block-start' | 'block-end'
+export type ReminderKind = 'session-end' | 'sleep-lead' | 'sleep' | 'leave' | 'event-start' | 'block-start' | 'block-end'
 
 /** 延长或继续下去会影响什么 */
 export interface Impact {
@@ -74,7 +74,7 @@ export interface Reminder {
   fresh: boolean
 }
 
-export type MainCommand = 'stop' | 'wrap-up' | 'today' | 'review' | 'weekly'
+export type MainCommand = 'stop' | 'wrap-up' | 'today' | 'schedule' | 'review' | 'weekly'
 
 export interface SystemStatus {
   hotkeyRegistered: boolean

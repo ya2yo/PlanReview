@@ -3,6 +3,7 @@ import {
   combineDateClock,
   countsTowardPlan,
   isCourseBlock,
+  isFixedBlock,
   isPlayableBlock,
   isReservedBlock,
   matchesBlockEntry,
@@ -11,19 +12,28 @@ import {
 } from './plan'
 
 describe('plan domain helpers', () => {
-  it('区分课表块、任务块与保留时段', () => {
-    const course = { taskId: null, courseId: 'c1', taskStatus: null }
-    const task = { taskId: 't1', courseId: null, taskStatus: 'active' as const }
-    const doneTask = { taskId: 't2', courseId: null, taskStatus: 'done' as const }
-    const droppedTask = { taskId: 't3', courseId: null, taskStatus: 'dropped' as const }
-    const reserved = { taskId: null, courseId: null, taskStatus: null }
+  it('区分课表块、固定日程、任务块与保留时段', () => {
+    const course = { taskId: null, courseId: 'c1', fixed: true, taskStatus: null }
+    const fixed = { taskId: null, courseId: null, fixed: true, taskStatus: null }
+    const task = { taskId: 't1', courseId: null, fixed: false, taskStatus: 'active' as const }
+    const doneTask = { taskId: 't2', courseId: null, fixed: false, taskStatus: 'done' as const }
+    const droppedTask = { taskId: 't3', courseId: null, fixed: false, taskStatus: 'dropped' as const }
+    const reserved = { taskId: null, courseId: null, fixed: false, taskStatus: null }
 
     expect(isCourseBlock(course)).toBe(true)
+    expect(isFixedBlock(course)).toBe(true)
     expect(countsTowardPlan(course)).toBe(false)
     expect(isReservedBlock(course)).toBe(false)
     expect(isPlayableBlock(course)).toBe(false)
 
+    expect(isCourseBlock(fixed)).toBe(false)
+    expect(isFixedBlock(fixed)).toBe(true)
+    expect(countsTowardPlan(fixed)).toBe(false)
+    expect(isReservedBlock(fixed)).toBe(false)
+    expect(isPlayableBlock(fixed)).toBe(false)
+
     expect(isCourseBlock(task)).toBe(false)
+    expect(isFixedBlock(task)).toBe(false)
     expect(countsTowardPlan(task)).toBe(true)
     expect(isReservedBlock(task)).toBe(false)
     expect(isPlayableBlock(task)).toBe(true)

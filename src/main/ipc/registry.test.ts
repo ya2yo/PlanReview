@@ -108,6 +108,7 @@ describe('createIpcRegistry', () => {
       repo: {} as never,
       time: {} as never,
       courses: {} as never,
+      scheduleRules: {} as never,
       review: {} as never,
       weekly: {} as never,
       habits: {} as never,

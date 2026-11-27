@@ -1,6 +1,6 @@
 import type { UpdateApi } from '../update'
 import type { AiConfigPatch, AiConfigView, CaptureDraft, CaptureHabit, CaptureParse, CaptureReparse, PlanSuggestion, SuggestedBlock } from './ai'
-import type { Course, ImportFile, ScheduleDraft } from './course'
+import type { Course, CourseInput, ImportFile, ScheduleDraft, ScheduleRule, ScheduleRuleInput } from './course'
 import type { BlockInput, EntryInput, OverrunReason, PlanBlock, StartTimerInput, StopResult, StopTimerInput, TimeEntry } from './plan'
 import type { DailyReview, DailyReviewInput, DaySummary, Resurface, ResurfaceAction } from './review'
 import type { MainCommand, Reminder, Settings, SystemStatus, TimerOverlayState } from './system'
@@ -114,9 +114,21 @@ export interface Api {
   }
   courses: {
     list(): Promise<Course[]>
+    /** 手动新增一门课并生成上课时段 */
+    create(input: CourseInput): Promise<{ course: Course; blocks: number }>
+    /** 修改一门课并重建它的上课时段 */
+    update(id: string, input: CourseInput): Promise<{ course: Course; blocks: number }>
+    /** 删除单门课及其上课时段 */
+    remove(id: string): Promise<{ blocks: number }>
     /** 写入课程并生成到期末的计划时段；replace 时先删掉旧课表 */
     commit(draft: ScheduleDraft, replace: boolean): Promise<{ courses: number; blocks: number }>
     removeAll(): Promise<{ courses: number; blocks: number }>
+  }
+  scheduleRules: {
+    list(): Promise<ScheduleRule[]>
+    create(input: ScheduleRuleInput): Promise<{ rule: ScheduleRule; blocks: number }>
+    update(id: string, input: ScheduleRuleInput): Promise<{ rule: ScheduleRule; blocks: number }>
+    remove(id: string): Promise<{ blocks: number }>
   }
   resurface: {
     /** day 为按一天起点算的日期 */

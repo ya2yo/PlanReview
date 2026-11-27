@@ -30,5 +30,36 @@ export interface Course {
   name: string
   location: string
   teacher: string
+  termStart: string
+  remind: boolean
   meetings: CourseMeeting[]
 }
+
+export interface CourseInput {
+  name: string
+  location: string
+  teacher: string
+  termStart: string
+  remind?: boolean
+  meetings: CourseMeeting[]
+}
+
+export type ScheduleFreq = 'daily' | 'weekly'
+
+/** 重复固定日程规则（按天或按周重复，展开为固定计划时段） */
+export interface ScheduleRule {
+  id: string
+  title: string
+  categoryId: string | null
+  location: string
+  freq: ScheduleFreq
+  /** freq === 'weekly' 时生效：1=周一 … 7=周日 */
+  weekdays: number[]
+  startClock: string
+  endClock: string
+  startDate: string
+  endDate: string
+  remind: boolean
+}
+
+export type ScheduleRuleInput = Omit<ScheduleRule, 'id'>

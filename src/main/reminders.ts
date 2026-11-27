@@ -4,7 +4,7 @@ import type { TimeRepo } from './db/timeRepo'
 import { nextClock, sleepWindow } from './db/timeRepo'
 import { BLOCK_END_GRACE_MS, blockEndDue, blockEndKey, rememberDismissal } from './reminderDismissals'
 import { dayOf, dayRange } from '@shared/time'
-import { countsTowardPlan, isReservedBlock } from '@shared/plan'
+import { countsTowardPlan, isFixedBlock, isReservedBlock } from '@shared/plan'
 
 /**
  * 提醒规则（纯逻辑，不碰窗口）。
@@ -18,7 +18,7 @@ const BLOCK_START_GRACE = 10 * MIN
 const DISMISS_KEEP_MS = 7 * 24 * 60 * MIN
 
 // 优先级：越靠前越重要，同一时刻只显示一个
-const PRIORITY: ReminderKind[] = ['sleep', 'sleep-lead', 'leave', 'session-end', 'block-end', 'block-start']
+const PRIORITY: ReminderKind[] = ['sleep', 'sleep-lead', 'leave', 'session-end', 'event-start', 'block-end', 'block-start']
 
 export interface Snapshot {
   now: Date
@@ -123,9 +123,28 @@ export function candidates(s: Snapshot): Candidate[] {
     })
   }
 
+  // 固定日程到点提醒：仅勾选了「到点提醒」的日程触发，不催促计时
+  for (const b of s.blocks) {
+    if (!isFixedBlock(b) || !b.remind) continue
+    const start = new Date(b.startAt)
+    const end = new Date(b.endAt)
+    if (now >= start && now.getTime() - start.getTime() < BLOCK_START_GRACE && now < end) {
+      out.push({
+        key: `event-start:${b.id}:${b.startAt}`,
+        group: `event-start:${b.id}`,
+        kind: 'event-start',
+        strong: false,
+        title: `日程开始：${b.title}`,
+        body: `${hm(start)}–${hm(end)}${b.location ? ` · ${b.location}` : ''}${running ? `（当前还在计时「${running.title}」）` : ''}`,
+        entryId: running?.id,
+        blockId: b.id
+      })
+    }
+  }
+
   if (cfg.blockReminders) {
     for (const b of s.blocks) {
-      // 上课时段由课表生成，上课时不需要软件来催
+      // 固定日程 / 上课时段不走普通计划块的计时催促提醒
       if (!countsTowardPlan(b)) continue
       const start = new Date(b.startAt)
       const end = new Date(b.endAt)

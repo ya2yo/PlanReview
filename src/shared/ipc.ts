@@ -71,8 +71,17 @@ export const IPC_MANIFEST = {
   },
   courses: {
     list: 'read',
+    create: 'write',
+    update: 'write',
+    remove: 'write',
     commit: 'write',
     removeAll: 'write'
+  },
+  scheduleRules: {
+    list: 'read',
+    create: 'write',
+    update: 'write',
+    remove: 'write'
   },
   resurface: {
     get: 'read',

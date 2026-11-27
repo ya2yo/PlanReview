@@ -49,6 +49,9 @@ export function makePlanBlock(overrides: Partial<PlanBlock> = {}): PlanBlock {
     startAt: DEFAULT_START,
     endAt: DEFAULT_END,
     courseId: null,
+    ruleId: null,
+    fixed: false,
+    remind: false,
     location: '',
     ...overrides
   }

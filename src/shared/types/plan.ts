@@ -1,6 +1,6 @@
 import type { TaskStatus } from './task'
 
-/** 计划时段：关联任务，或是不关联任务的保留时段（如娱乐） */
+/** 计划时段：关联任务、保留时段，或是固定日程（课程 / 单次 / 重复） */
 export interface PlanBlock {
   id: string
   taskId: string | null
@@ -12,6 +12,12 @@ export interface PlanBlock {
   endAt: string
   /** 由课表生成的上课时段 */
   courseId: string | null
+  /** 由重复日程规则生成的时段 */
+  ruleId: string | null
+  /** 固定日程（只占位、不强迫计时、不计入跳过计划） */
+  fixed: boolean
+  /** 固定日程是否需要到点提醒 */
+  remind: boolean
   location: string
 }
 
@@ -55,6 +61,8 @@ export interface BlockInput {
   startAt: string
   endAt: string
   location?: string
+  fixed?: boolean
+  remind?: boolean
 }
 
 export interface EntryInput extends BlockInput {

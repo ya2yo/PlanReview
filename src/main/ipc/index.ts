@@ -2,6 +2,7 @@ import type { IpcMain } from 'electron'
 import type { Repo } from '../db/repo'
 import type { TimeRepo } from '../db/timeRepo'
 import type { CourseRepo } from '../db/courseRepo'
+import type { ScheduleRuleRepo } from '../db/scheduleRepo'
 import type { ReviewRepo } from '../db/reviewRepo'
 import type { WeeklyRepo } from '../db/weeklyRepo'
 import type { HabitRepo } from '../db/habitRepo'
@@ -18,6 +19,7 @@ export interface AppIpcDeps extends SystemIpcDeps {
   repo: Repo
   time: TimeRepo
   courses: CourseRepo
+  scheduleRules: ScheduleRuleRepo
   review: ReviewRepo
   weekly: WeeklyRepo
   habits: HabitRepo

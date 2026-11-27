@@ -2,23 +2,28 @@ import type { PlanBlock, TimeEntry } from './types'
 
 const DAY_MS = 86_400_000
 
-/** 计划块是否由课表生成（免计时占位，不计入计划兑现与跳过） */
+/** 计划块是否由课表生成 */
 export function isCourseBlock(block: Pick<PlanBlock, 'courseId'>): boolean {
   return block.courseId !== null
 }
 
+/** 计划块是否为固定日程（课程 / 单次固定 / 重复规则，免计时占位） */
+export function isFixedBlock(block: Pick<PlanBlock, 'courseId' | 'fixed'>): boolean {
+  return Boolean(block.fixed || block.courseId)
+}
+
 /** 计划块是否计入自主计划统计（兑现率、跳过计划、活跃周、计划提醒） */
-export function countsTowardPlan(block: Pick<PlanBlock, 'courseId'>): boolean {
-  return !isCourseBlock(block)
+export function countsTowardPlan(block: Pick<PlanBlock, 'courseId' | 'fixed'>): boolean {
+  return !isFixedBlock(block)
 }
 
 /** 计划块是否为不关联任务的自主保留时段（如娱乐、休息） */
-export function isReservedBlock(block: Pick<PlanBlock, 'taskId' | 'courseId'>): boolean {
+export function isReservedBlock(block: Pick<PlanBlock, 'taskId' | 'courseId' | 'fixed'>): boolean {
   return !block.taskId && countsTowardPlan(block)
 }
 
-/** 计划块是否可直接启动计时（排除课表及已完成/放弃的任务） */
-export function isPlayableBlock(block: Pick<PlanBlock, 'courseId' | 'taskStatus'>): boolean {
+/** 计划块是否可直接启动计时（排除固定日程及已完成/放弃的任务） */
+export function isPlayableBlock(block: Pick<PlanBlock, 'courseId' | 'fixed' | 'taskStatus'>): boolean {
   return countsTowardPlan(block) && block.taskStatus !== 'done' && block.taskStatus !== 'dropped'
 }
 

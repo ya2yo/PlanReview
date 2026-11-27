@@ -6,6 +6,7 @@ import { migrate } from './db/schema'
 import { Repo } from './db/repo'
 import { TimeRepo } from './db/timeRepo'
 import { CourseRepo } from './db/courseRepo'
+import { ScheduleRuleRepo } from './db/scheduleRepo'
 import { ReviewRepo } from './db/reviewRepo'
 import { WeeklyRepo } from './db/weeklyRepo'
 import { HabitRepo } from './db/habitRepo'
@@ -66,6 +67,7 @@ function openDatabase() {
   time = new TimeRepo(db)
   center = new ReminderCenter(time, db)
   const courses = new CourseRepo(db)
+  const scheduleRules = new ScheduleRuleRepo(db)
   const review = new ReviewRepo(db, repo, time)
   const weekly = new WeeklyRepo(db, repo, time)
   const habits = new HabitRepo(db)
@@ -75,7 +77,7 @@ function openDatabase() {
     decrypt: (s) => safeStorage.decryptString(Buffer.from(s, 'base64'))
   })
   const ai = new AiService({ repo, time, review, weekly, habits, aiConfig })
-  return { db, repo, time, courses, review, weekly, habits, aiConfig, ai }
+  return { db, repo, time, courses, scheduleRules, review, weekly, habits, aiConfig, ai }
 }
 
 function updateTray(): void {
