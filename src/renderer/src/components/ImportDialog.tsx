@@ -11,6 +11,7 @@ const WEEKDAY = ['', '周一', '周二', '周三', '周四', '周五', '周六',
 interface Props {
   onClose: () => void
   onOpenSettings: () => void
+  onOpenSchedule?: () => void
   onDone: (msg: string) => void
 }
 
@@ -39,7 +40,7 @@ export function textToWeeks(s: string): number[] | null {
   return set.size ? [...set].sort((x, y) => x - y) : null
 }
 
-export function ImportDialog({ onClose, onOpenSettings, onDone }: Props) {
+export function ImportDialog({ onClose, onOpenSettings, onOpenSchedule, onDone }: Props) {
   const [cfg, setCfg] = useState<AiConfigView | null>(null)
   const [existing, setExisting] = useState<Course[]>([])
   const [files, setFiles] = useState<ImportFile[]>([])
@@ -122,11 +123,16 @@ export function ImportDialog({ onClose, onOpenSettings, onDone }: Props) {
       <div className="import">
         {!aiReady ? (
           <>
-            <p>课表导入要用 AI 来读文件。先在设置里开启 AI 并填好接口。</p>
+            <p>AI 批量识别课表文件需要先在设置里开启 AI 并填好接口。如果不使用 AI，也可以在「日程 → 重复与课表」里直接手动添加课程。</p>
             <div className="dialog-actions">
               <button className="secondary" onClick={onClose}>
                 取消
               </button>
+              {onOpenSchedule && (
+                <button className="secondary" onClick={onOpenSchedule}>
+                  去手动加课
+                </button>
+              )}
               <button onClick={onOpenSettings}>去设置</button>
             </div>
           </>

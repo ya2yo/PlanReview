@@ -4,7 +4,7 @@ import type { Category, MainCommand } from '@shared/types'
 import { dayOf } from '@shared/time'
 import type { TaskViewKind } from '../components/TasksView'
 
-export type View = { kind: 'today' } | { kind: 'weekly' } | TaskViewKind
+export type View = { kind: 'today' } | { kind: 'schedule' } | { kind: 'weekly' } | TaskViewKind
 
 export type ActiveDialog =
   | { kind: 'stop' }
@@ -17,7 +17,7 @@ export type ActiveDialog =
   | { kind: 'settings' }
 
 export interface NavItemConfig {
-  view: Extract<View, { kind: 'today' | 'inbox' | 'active' | 'done' | 'weekly' }>
+  view: Extract<View, { kind: 'today' | 'schedule' | 'inbox' | 'active' | 'done' | 'weekly' }>
   label: string
   badge?: 'inboxCount'
 }
@@ -31,6 +31,7 @@ export interface ToolSectionConfig {
 
 export const PRIMARY_NAV_ITEMS: readonly NavItemConfig[] = [
   { view: { kind: 'today' }, label: '今天' },
+  { view: { kind: 'schedule' }, label: '日程' },
   { view: { kind: 'inbox' }, label: '收件箱', badge: 'inboxCount' },
   { view: { kind: 'active' }, label: '待办' },
   { view: { kind: 'done' }, label: '已结束' },
@@ -84,6 +85,8 @@ export function resolveCommandAction(cmd: MainCommand, dayStartHour: number, now
       return { type: 'dialog', dialog: { kind: 'review', day: dayOf(now, dayStartHour) } }
     case 'weekly':
       return { type: 'view', view: { kind: 'weekly' } }
+    case 'schedule':
+      return { type: 'view', view: { kind: 'schedule' } }
     case 'today':
       return { type: 'view', view: { kind: 'today' } }
   }

@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import type { Category, Settings, StartTimerInput, TimeEntry } from '@shared/types'
 import { dayOf } from '@shared/time'
+import { ScheduleView } from '../components/ScheduleView'
 import { TasksView } from '../components/TasksView'
 import { TodayView } from '../components/TodayView'
 import { WeeklyView } from '../components/WeeklyView'
@@ -31,6 +33,8 @@ export function ViewHost({
   onSelectView,
   onOpenDialog
 }: Props) {
+  const [todayTarget, setTodayTarget] = useState<{ day: string; seq: number } | null>(null)
+
   if (view.kind === 'weekly') {
     return (
       <WeeklyView
@@ -39,6 +43,23 @@ export function ViewHost({
         version={version}
         mutate={mutate}
         onOpenSettings={() => onOpenDialog({ kind: 'settings' })}
+      />
+    )
+  }
+
+  if (view.kind === 'schedule') {
+    return (
+      <ScheduleView
+        settings={settings}
+        categories={categories}
+        version={version}
+        mutate={mutate}
+        onJumpToDay={(day) => {
+          setTodayTarget((prev) => ({ day, seq: (prev?.seq ?? 0) + 1 }))
+          onSelectView({ kind: 'today' })
+        }}
+        onOpenImport={() => onOpenDialog({ kind: 'import' })}
+        notify={notify}
       />
     )
   }
@@ -52,6 +73,7 @@ export function ViewHost({
         version={version}
         mutate={mutate}
         running={running}
+        targetDay={todayTarget}
         onStartTimer={onStartTimer}
         onOpenInbox={() => onSelectView({ kind: 'inbox' })}
         onOpenReview={(day) => onOpenDialog({ kind: 'review', day })}

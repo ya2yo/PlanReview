@@ -119,10 +119,14 @@ export function DialogHost({
         <ImportDialog
           onClose={close}
           onOpenSettings={() => onChangeDialog({ kind: 'settings' })}
+          onOpenSchedule={() => {
+            close()
+            onSelectView({ kind: 'schedule' })
+          }}
           onDone={(msg) => {
             close()
             notify(msg)
-            onSelectView({ kind: 'today' })
+            onSelectView({ kind: 'schedule' })
           }}
         />
       )}

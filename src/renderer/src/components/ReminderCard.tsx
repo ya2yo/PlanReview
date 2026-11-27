@@ -13,6 +13,8 @@ export interface ReminderActions {
   onStartBlock: (blockId: string) => void
   onDismiss: (scope?: 'once' | 'group') => void
   onSnooze: (min: number) => void
+  /** Optional: open full stop/complete dialog (e.g. jump to main window from float) */
+  onComplete?: () => void
 }
 
 /** 提醒卡片：主窗口和悬浮窗共用 */
@@ -82,6 +84,19 @@ export function ReminderCard({ reminder: r, compact, ...a }: { reminder: Reminde
               </button>
             </>
           )}
+          {r.kind === 'event-start' && (
+            <>
+              <button onClick={() => a.onDismiss()}>知道了</button>
+              {hasTimer && (
+                <button className="secondary" onClick={a.onStop}>
+                  结束当前计时
+                </button>
+              )}
+              <button className="secondary" onClick={() => a.onSnooze(5)}>
+                5 分钟后再提醒
+              </button>
+            </>
+          )}
           {r.kind === 'block-start' && (
             <>
               <button onClick={() => a.onStartBlock(r.blockId!)}>{hasTimer ? '切换过去' : '开始'}</button>
@@ -107,6 +122,11 @@ export function ReminderCard({ reminder: r, compact, ...a }: { reminder: Reminde
               <button className="link" onClick={() => a.onDismiss()}>
                 这次不再提醒
               </button>
+              {a.onComplete && r.taskId && (
+                <button className="link" onClick={a.onComplete}>
+                  完成任务…
+                </button>
+              )}
             </>
           )}
         </div>

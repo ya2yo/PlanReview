@@ -42,11 +42,12 @@ describe('app navigation', () => {
       dialog: { kind: 'review', day: '2026-10-15' }
     })
     expect(resolveCommandAction('weekly', 4, earlyMorning)).toEqual({ type: 'view', view: { kind: 'weekly' } })
+    expect(resolveCommandAction('schedule', 4, earlyMorning)).toEqual({ type: 'view', view: { kind: 'schedule' } })
     expect(resolveCommandAction('today', 4, earlyMorning)).toEqual({ type: 'view', view: { kind: 'today' } })
   })
 
   it('keeps declarative sidebar navigation and tool sections intact', () => {
-    expect(PRIMARY_NAV_ITEMS.map((item) => item.view.kind)).toEqual(['today', 'inbox', 'active', 'done', 'weekly'])
+    expect(PRIMARY_NAV_ITEMS.map((item) => item.view.kind)).toEqual(['today', 'schedule', 'inbox', 'active', 'done', 'weekly'])
     expect(SIDEBAR_TOOL_SECTIONS.flatMap((section) => section.items.map((item) => item.id))).toEqual([
       'review',
       'wrap-up',

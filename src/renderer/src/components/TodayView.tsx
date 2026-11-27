@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState }
 import type { Category, PlanBlock, Settings, StartTimerInput, Task, TimeEntry } from '@shared/types'
 import type { Mutate } from '../ui'
 import { formatMinutes } from '@shared/format'
-import { isCourseBlock } from '@shared/plan'
+import { isFixedBlock } from '@shared/plan'
 import {
   addMinutes,
   clamp,
@@ -27,6 +27,7 @@ interface Props {
   version: number
   mutate: Mutate
   running: TimeEntry | null
+  targetDay?: { day: string; seq: number } | null
   onStartTimer: (input: StartTimerInput) => void
   onOpenInbox: () => void
   onOpenReview: (day: string) => void
@@ -36,9 +37,13 @@ interface Props {
 
 type Kind = 'plan' | 'entry'
 
-export function TodayView({ settings, categories, version, mutate, running, onStartTimer, onOpenInbox, onOpenReview, onOpenPlanner, notify }: Props) {
-  const [day, setDay] = useState(() => dayOf(new Date(), settings.dayStartHour))
+export function TodayView({ settings, categories, version, mutate, running, targetDay, onStartTimer, onOpenInbox, onOpenReview, onOpenPlanner, notify }: Props) {
+  const [day, setDay] = useState(() => targetDay?.day ?? dayOf(new Date(), settings.dayStartHour))
   const [blocks, setBlocks] = useState<PlanBlock[]>([])
+
+  useEffect(() => {
+    if (targetDay?.day) setDay(targetDay.day)
+  }, [targetDay?.day, targetDay?.seq])
   const [entries, setEntries] = useState<TimeEntry[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
   const [drag, setDrag] = useState<Drag | null>(null)
@@ -228,8 +233,28 @@ export function TodayView({ settings, categories, version, mutate, running, onSt
     if (!d.moved) {
       if (d.op === 'move' && d.kind === 'plan' && d.copyHeld) return
       // 没拖动就是点击：打开编辑
-      const item = d.kind === 'plan' ? blocks.find((b) => b.id === d.id) : entries.find((e) => e.id === d.id)
-      if (item) setDraft({ kind: d.kind, id: item.id, taskId: item.taskId, title: item.title, categoryId: item.categoryId, startAt: item.startAt, endAt: item.endAt ?? null })
+      if (d.kind === 'plan') {
+        const b = blocks.find((x) => x.id === d.id)
+        if (b) {
+          setDraft({
+            kind: 'plan',
+            id: b.id,
+            taskId: b.taskId,
+            title: b.title,
+            categoryId: b.categoryId,
+            startAt: b.startAt,
+            endAt: b.endAt,
+            location: b.location,
+            fixed: b.fixed,
+            remind: b.remind,
+            courseId: b.courseId,
+            ruleId: b.ruleId
+          })
+        }
+      } else {
+        const item = entries.find((e) => e.id === d.id)
+        if (item) setDraft({ kind: 'entry', id: item.id, taskId: item.taskId, title: item.title, categoryId: item.categoryId, startAt: item.startAt, endAt: item.endAt ?? null })
+      }
       return
     }
     const drop = itemDrop(d)
@@ -290,8 +315,8 @@ export function TodayView({ settings, categories, version, mutate, running, onSt
   const renderColumn = (kind: Kind) => {
     const items =
       kind === 'plan'
-        ? blocks.map((b) => ({ id: b.id, title: b.title, cat: b.categoryId, s: minutesFrom(dayStart, b.startAt), e: minutesFrom(dayStart, b.endAt), done: b.taskStatus === 'done', live: false, taskId: b.taskId, course: isCourseBlock(b), loc: b.location }))
-        : entries.map((en) => ({ id: en.id, title: en.title, cat: en.categoryId, s: minutesFrom(dayStart, en.startAt), e: en.endAt ? minutesFrom(dayStart, en.endAt) : nowMin, done: false, live: !en.endAt, taskId: en.taskId, course: false, loc: '' }))
+        ? blocks.map((b) => ({ id: b.id, title: b.title, cat: b.categoryId, s: minutesFrom(dayStart, b.startAt), e: minutesFrom(dayStart, b.endAt), done: b.taskStatus === 'done', live: false, taskId: b.taskId, fixed: isFixedBlock(b), remind: b.remind, loc: b.location }))
+        : entries.map((en) => ({ id: en.id, title: en.title, cat: en.categoryId, s: minutesFrom(dayStart, en.startAt), e: en.endAt ? minutesFrom(dayStart, en.endAt) : nowMin, done: false, live: !en.endAt, taskId: en.taskId, fixed: false, remind: false, loc: '' }))
 
     const itemDrag = drag && drag.op !== 'create' && drag.kind === kind && drag.moved ? drag : null
     const drop = itemDrag ? itemDrop(itemDrag) : null
@@ -333,7 +358,7 @@ export function TodayView({ settings, categories, version, mutate, running, onSt
           return (
             <div
               key={isCopy ? `copy:${it.id}` : it.id}
-              className={`block block-${kind} ${it.done ? 'is-done' : ''} ${it.live ? 'is-live' : ''} ${short ? 'is-short' : ''} ${it.course ? 'is-course' : ''}${isCopy ? ` block-copy-preview${validPreview ? '' : ' is-invalid'}${lane === n - 1 && n > 1 ? ' align-end' : ''}` : ''}`}
+              className={`block block-${kind} ${it.done ? 'is-done' : ''} ${it.live ? 'is-live' : ''} ${short ? 'is-short' : ''} ${it.fixed ? 'is-course' : ''}${isCopy ? ` block-copy-preview${validPreview ? '' : ' is-invalid'}${lane === n - 1 && n > 1 ? ' align-end' : ''}` : ''}`}
               style={{
                 top: s * PX_PER_MIN,
                 height: Math.max(12, (e - s) * PX_PER_MIN),
@@ -343,7 +368,7 @@ export function TodayView({ settings, categories, version, mutate, running, onSt
               }}
               onPointerDown={it.live || isCopy ? undefined : beginItem(kind, it.id, s, e, it.s, it.e, 'move')}
               aria-hidden={isCopy || undefined}
-              title={`${it.title}  ${time}`}
+              title={`${it.title}  ${time}${it.loc ? ` · ${it.loc}` : ''}`}
             >
               {isCopy ? <div className="block-copy-card">
                 <span className="block-copy-label">{validPreview ? '＋复制' : '无法复制'}</span>
@@ -354,9 +379,10 @@ export function TodayView({ settings, categories, version, mutate, running, onSt
                 {!short && <div className="block-time">
                   {time} · {formatMinutes(Math.round(e - s))}
                   {it.loc && <span className="block-loc"> · {it.loc}</span>}
+                  {it.fixed && it.remind && <span className="block-loc" title="到点提醒"> 🔔</span>}
                 </div>}
               </>}
-              {kind === 'plan' && !short && !it.course && !isCopy && (
+              {kind === 'plan' && !short && !it.fixed && !isCopy && (
                 <button
                   className="block-start"
                   aria-label={`开始计时「${it.title}」`}
@@ -397,11 +423,29 @@ export function TodayView({ settings, categories, version, mutate, running, onSt
           <button className="secondary icon" aria-label="后一天" onClick={() => setDay(shiftDay(day, 1))}>
             ›
           </button>
+          <input
+            type="date"
+            className="day-jump"
+            aria-label="跳转到指定日期"
+            value={day}
+            max="9999-12-31"
+            onChange={(e) => e.target.value && setDay(e.target.value)}
+          />
           {!isToday && (
             <button className="secondary" onClick={() => setDay(dayOf(new Date(), settings.dayStartHour))}>
               回到今天
             </button>
           )}
+          <button
+            className="secondary"
+            onClick={() => {
+              const startOffset = isToday ? clamp(snap(nowMin + 15, 30), 0, DAY_MIN - 60) : 9 * 60 - settings.dayStartHour * 60
+              const a = clamp(startOffset, 0, DAY_MIN - 60)
+              setDraft({ kind: 'plan', startAt: addMinutes(dayStart, a).toISOString(), endAt: addMinutes(dayStart, a + 60).toISOString() })
+            }}
+          >
+            + 新建安排
+          </button>
           {aiReady && day >= dayOf(now, settings.dayStartHour) && (
             <button onClick={() => onOpenPlanner(day)} title="AI 往剩下的空档里放待办，勾选后才写入">
               请 AI 排一下

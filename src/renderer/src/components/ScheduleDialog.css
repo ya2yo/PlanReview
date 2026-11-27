@@ -1,0 +1,8 @@
+.weekday-picks { display: flex; gap: 6px; }
+.weekday-pick {
+  width: 34px; height: 32px; padding: 0; border-radius: 7px; border: 1px solid var(--btn-line);
+  background: var(--panel); color: var(--text); font-size: 13px; box-shadow: none;
+}
+.weekday-pick.is-on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+.weekday-pick:hover { filter: none; border-color: var(--accent); }
+.dialog:has(.course-dialog) { width: 680px; max-height: 88vh; overflow-y: auto; }
