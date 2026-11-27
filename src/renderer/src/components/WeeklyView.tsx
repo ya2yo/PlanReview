@@ -6,6 +6,7 @@ import { dayOf, shiftDay } from '@shared/time'
 import type { Mutate } from '../ui'
 import { ChartCard, CategoryBars, DataTable, DeviationBars, Legend, StackedDays, type Series } from './charts'
 import { WeeklyReport } from './WeeklyReport'
+import { PeriodPager } from './PeriodPager'
 import './WeeklyView.css'
 
 interface Props {
@@ -107,35 +108,26 @@ export function WeeklyView({ settings, categories, version, mutate, onOpenSettin
     <div className={`weekly ${loading ? 'is-loading' : ''}`}>
       <header className="page-head">
         <div className="day-nav">
-          <button
-            className="secondary icon"
-            aria-label="上一个有记录的周"
-            title={prev ? `上一个有记录的周：${range(prev)}` : '更早没有记录了'}
-            disabled={!prev}
-            onClick={() => prev && setWeek(prev)}
-          >
-            ‹
-          </button>
+          <PeriodPager
+            label="切换周次"
+            currentLabel="本周"
+            isCurrent={week === thisWeek}
+            prevLabel="上一个有记录的周"
+            nextLabel="下一个有记录的周"
+            prevTitle={prev ? `上一个有记录的周：${range(prev)}` : '更早没有记录了'}
+            nextTitle={next ? (next === thisWeek ? '本周' : `下一个有记录的周：${range(next)}`) : undefined}
+            prevDisabled={!prev}
+            nextDisabled={!next}
+            onPrev={() => prev && setWeek(prev)}
+            onCurrent={() => setWeek(thisWeek)}
+            onNext={() => next && setWeek(next)}
+          />
           <h1>
             {weekLabel(week, thisWeek)}
             <span className="sub">
               {week.slice(5).replace('-', '/')} – {end.slice(5).replace('-', '/')}
             </span>
           </h1>
-          <button
-            className="secondary icon"
-            aria-label="下一个有记录的周"
-            title={next ? (next === thisWeek ? '本周' : `下一个有记录的周：${range(next)}`) : undefined}
-            disabled={!next}
-            onClick={() => next && setWeek(next)}
-          >
-            ›
-          </button>
-          {week !== thisWeek && (
-            <button className="secondary" onClick={() => setWeek(thisWeek)}>
-              回到本周
-            </button>
-          )}
         </div>
       </header>
 

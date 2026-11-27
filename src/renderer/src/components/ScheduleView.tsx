@@ -3,6 +3,7 @@ import type { Category, Course, PlanBlock, ScheduleRule, Settings, Task } from '
 import { dateKey, dayOf, dayRange, hhmm, shiftDay } from '@shared/time'
 import type { Mutate } from '../ui'
 import { BlockDialog, type BlockDraft } from './BlockDialog'
+import { PeriodPager } from './PeriodPager'
 import { CourseDialog, FixedScheduleDialog } from './ScheduleDialog'
 import { weeksToText } from './ImportDialog'
 import './ScheduleView.css'
@@ -175,15 +176,22 @@ export function ScheduleView({ settings, categories, version, mutate, onJumpToDa
         <div className="schedule-body">
           <section className="cal-main" aria-label="月历">
             <div className="cal-toolbar">
-              <button className="secondary icon" aria-label="上个月" onClick={() => setMonth(shiftMonth(month, -1))}>
-                ‹
-              </button>
+              <PeriodPager
+                label="切换月份"
+                currentLabel="本月"
+                isCurrent={month === monthOf(today)}
+                prevLabel="上个月"
+                nextLabel="下个月"
+                onPrev={() => setMonth(shiftMonth(month, -1))}
+                onCurrent={() => {
+                  setMonth(monthOf(today))
+                  setSelectedDay(today)
+                }}
+                onNext={() => setMonth(shiftMonth(month, 1))}
+              />
               <strong className="cal-month-title">
                 {ymYear} 年 {Number(ymMonth)} 月
               </strong>
-              <button className="secondary icon" aria-label="下个月" onClick={() => setMonth(shiftMonth(month, 1))}>
-                ›
-              </button>
               <input
                 type="month"
                 className="cal-month-jump"
@@ -195,17 +203,6 @@ export function ScheduleView({ settings, categories, version, mutate, onJumpToDa
                   setSelectedDay(`${e.target.value}-01`)
                 }}
               />
-              {month !== monthOf(today) && (
-                <button
-                  className="secondary"
-                  onClick={() => {
-                    setMonth(monthOf(today))
-                    setSelectedDay(today)
-                  }}
-                >
-                  回到本月
-                </button>
-              )}
               <span className="spacer" />
               <span className="muted">单击选中日期，双击新建日程</span>
             </div>

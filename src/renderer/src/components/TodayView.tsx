@@ -17,6 +17,7 @@ import {
   snap
 } from '@shared/time'
 import { BlockDialog, type BlockDraft } from './BlockDialog'
+import { PeriodPager } from './PeriodPager'
 import { ResurfacePanel } from './Resurface'
 import { advanceItemDrag, copyModifier, DAY_MIN, isPlanCopyTarget, itemDrop, PX_PER_MIN, timelineMinuteAt, type Drag, type DragPoint } from './timelineDrag'
 import './TodayView.css'
@@ -411,18 +412,22 @@ export function TodayView({ settings, categories, version, mutate, running, targ
     <div className="today">
       <header className="page-head">
         <div className="day-nav">
-          <button className="secondary icon" aria-label="前一天" onClick={() => setDay(shiftDay(day, -1))}>
-            ‹
-          </button>
-          <h1>
+          <PeriodPager
+            label="切换日期"
+            currentLabel="今天"
+            isCurrent={isToday}
+            prevLabel="前一天"
+            nextLabel="后一天"
+            onPrev={() => setDay(shiftDay(day, -1))}
+            onCurrent={() => setDay(dayOf(new Date(), settings.dayStartHour))}
+            onNext={() => setDay(shiftDay(day, 1))}
+          />
+          <h1 className="day-title">
             {isToday ? '今天' : day.slice(5).replace('-', '月') + '日'}
             <span className="sub">
               {day} 周{weekday}
             </span>
           </h1>
-          <button className="secondary icon" aria-label="后一天" onClick={() => setDay(shiftDay(day, 1))}>
-            ›
-          </button>
           <input
             type="date"
             className="day-jump"
@@ -431,11 +436,6 @@ export function TodayView({ settings, categories, version, mutate, running, targ
             max="9999-12-31"
             onChange={(e) => e.target.value && setDay(e.target.value)}
           />
-          {!isToday && (
-            <button className="secondary" onClick={() => setDay(dayOf(new Date(), settings.dayStartHour))}>
-              回到今天
-            </button>
-          )}
           <button
             className="secondary"
             onClick={() => {

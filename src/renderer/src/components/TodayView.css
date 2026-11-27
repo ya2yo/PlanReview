@@ -74,4 +74,5 @@
 .block-copy-time { flex: none; font-variant-numeric: tabular-nums; }
 .block-copy-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
 .copy-drop-hint { font-size: 12px; }
+.day-title { min-width: 205px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .day-jump { padding: 4px 8px; font-size: 13px; width: auto; }

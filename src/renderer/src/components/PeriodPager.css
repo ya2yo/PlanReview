@@ -1,0 +1,2 @@
+.pager { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.pager button:not(.icon) { padding: 4px 10px; }
