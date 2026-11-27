@@ -69,6 +69,7 @@ export interface TrayActions {
   toggleCapture(): void
   revealFloat(): void
   concealFloat(): void
+  stopRunning(): void
   sendCommand(cmd: MainCommand): void
   requestUpdateRestart(): void
 }
@@ -131,7 +132,7 @@ export class DesktopTray {
               }
             ]),
         { type: 'separator' },
-        ...(running ? [{ label: `结束本次：${running.title}`, click: () => this.actions.sendCommand('stop') }] : []),
+        ...(running ? [{ label: `结束本次：${running.title}`, click: () => this.actions.stopRunning() }] : []),
         { label: '收尾', click: () => this.actions.sendCommand('wrap-up') },
         { label: '今日复盘', click: () => this.actions.sendCommand('review') },
         { label: '周复盘', click: () => this.actions.sendCommand('weekly') },

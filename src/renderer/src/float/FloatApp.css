@@ -46,8 +46,18 @@ html.is-float, html.is-float body { background: transparent; overflow: hidden; }
 .float-picker-toggle:hover, .float-picker-item:hover:not(:disabled) { background: var(--hover); filter: none; }
 .float-picker button:focus-visible { outline-offset: -2px; }
 .float-capture { padding: 6px 8px 8px; border-top: 1px solid var(--line-soft); opacity: 0; max-height: 0; overflow: hidden; transition: opacity 0.2s ease, max-height 0.2s ease, padding 0.2s ease; }
-.float-capture.is-expanded { opacity: 1; max-height: 100px; }
+.float-capture.is-expanded { opacity: 1; max-height: 220px; }
 .float-capture input { width: 100%; padding: 6px 8px; font-size: 13px; }
+.float-capture-modes { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; font-size: 12px; }
+.float-capture-modes > button:not(.link) {
+  padding: 2px 8px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 11px;
+}
+.float-capture-modes > button:not(.link).on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.float-capture-modes .link { font-size: 11px; padding: 1px 4px; }
+.float-event-fields { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
+.float-event-row { display: flex; gap: 5px; align-items: center; }
+.float-event-row input { flex: 1; min-width: 0; padding: 4px 6px; font-size: 12px; }
+.float-event-row input[type='time'] { flex: 0 0 76px; }
 .float-hint { width: 100%; padding: 8px 12px; border: 0; border-top: 1px solid var(--line-soft); border-radius: 0; background: none; font-size: 12px; color: var(--muted); text-align: center; cursor: pointer; user-select: none; transition: color 0.15s ease, background 0.15s ease; }
 .float-hint:hover { color: var(--text); background: var(--hover); }
 .float-hint:focus-visible { outline-offset: -2px; }

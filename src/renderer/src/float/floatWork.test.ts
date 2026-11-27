@@ -21,7 +21,8 @@ describe('悬浮窗任务选择', () => {
     const current = block('current', '12:00', '12:15')
     const blocks = [later, next, current,
       block('done', '12:05', '13:00', { taskStatus: 'done' }), block('dropped', '12:05', '13:00', { taskStatus: 'dropped' }),
-      block('course', '12:10', '13:00', { courseId: 'c' }), block('started', '12:10', '13:00'), block('past', '11:00', '12:00')]
+      block('course', '12:10', '13:00', { courseId: 'c' }), block('fixed', '12:12', '13:00', { fixed: true }),
+      block('started', '12:10', '13:00'), block('past', '11:00', '12:00')]
     expect(selectFloatWork([], blocks, new Set(['started']), new Date(at('12:00')))).toEqual({
       unscheduled: [], current, upcoming: [next, later]
     })

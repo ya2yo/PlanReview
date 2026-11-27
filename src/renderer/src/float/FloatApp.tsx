@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent } from 'react'
 import type { Category, PlanBlock, Settings, StartTimerInput, Task, TimeEntry } from '@shared/types'
 import { dayOf, dayRange, formatElapsed, hhmm } from '@shared/time'
-import { hotkeyLabel } from '@shared/format'
+import { hotkeyLabel, todayLocal } from '@shared/format'
 import { remainingMin } from '@shared/session'
 import { ReminderCard } from '../components/ReminderCard'
 import { errorText } from '../ui'
 import { platformName } from '../platform'
 import { reminderActions, useReminder } from '../reminderActions'
 import { CaptureConfirm, useSmartCapture } from '../capture'
+import './FloatApp.css'
 import { matchesPickerQuery, planTimerInput, selectFloatWork } from './floatWork'
 import { closedPicker, pickerArrowIndex, pickerState } from './pickerState'
-import './FloatApp.css'
 
 interface FloatData {
   running: TimeEntry | null
@@ -32,6 +32,11 @@ export function FloatApp() {
   const [flash, setFlash] = useState<{ text: string; error?: boolean } | null>(null)
   const [now, setNow] = useState(() => new Date())
   const [captureExpanded, setCaptureExpanded] = useState(false)
+  const [captureMode, setCaptureMode] = useState<'task' | 'event'>('task')
+  const [eventDate, setEventDate] = useState(() => todayLocal())
+  const [eventStart, setEventStart] = useState('14:00')
+  const [eventEnd, setEventEnd] = useState('15:00')
+  const [eventLoc, setEventLoc] = useState('')
   const [captureFocus, setCaptureFocus] = useState(0)
   const [{ open: pickerOpen, query }, dispatchPicker] = useReducer(pickerState, closedPicker)
   const [starting, setStarting] = useState(false)
@@ -141,6 +146,34 @@ export function FloatApp() {
   })
 
   const capture = async () => {
+    if (captureMode === 'event') {
+      if (!text.trim() || !eventDate || !eventStart || !eventEnd) return
+      const [y, mo, d] = eventDate.split('-').map(Number)
+      const [sh, sm] = eventStart.split(':').map(Number)
+      const [eh, em] = eventEnd.split(':').map(Number)
+      const s = new Date(y, mo - 1, d, sh, sm, 0, 0)
+      let e = new Date(y, mo - 1, d, eh, em, 0, 0)
+      if (e <= s) e = new Date(e.getTime() + 86_400_000)
+      const ok = await run(() =>
+        window.api.plan.create({
+          taskId: null,
+          title: text.trim(),
+          location: eventLoc.trim(),
+          startAt: s.toISOString(),
+          endAt: e.toISOString(),
+          fixed: true,
+          remind: true
+        })
+      )
+      if (ok) {
+        setText('')
+        setEventLoc('')
+        setCaptureMode('task')
+        setCaptureExpanded(false)
+        setFlash({ text: '已添加固定日程' })
+      }
+      return
+    }
     if (await smart.submit(text)) {
       setText('')
       setCaptureExpanded(false)
@@ -149,6 +182,8 @@ export function FloatApp() {
 
   const closeCapture = () => {
     setText('')
+    setEventLoc('')
+    setCaptureMode('task')
     setCaptureExpanded(false)
     inputRef.current?.blur()
   }
@@ -167,6 +202,13 @@ export function FloatApp() {
   const categoryNames = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories])
   const tasksForPicker = unscheduled.filter((t) => matchesPickerQuery([t.title, ...t.tags, categoryNames.get(t.categoryId ?? '')], query))
   const plansForPicker = upcoming.filter((b) => matchesPickerQuery([b.title, b.location, categoryNames.get(b.categoryId ?? ''), hhmm(b.startAt)], query))
+
+  const stopRunning = () =>
+    void run(async () => {
+      const res = await window.api.entries.stop({})
+      if (res?.discarded) setFlash({ text: '这次不到 1 分钟，未保存' })
+      else if (res) setFlash({ text: '已结束本次投入' })
+    })
 
   const start = async (input: StartTimerInput) => {
     if (startPending.current) return
@@ -227,8 +269,9 @@ export function FloatApp() {
             compact
             reminder={reminder}
             {...reminderActions(reminder, run, {
-              onStop: () => window.api.win.openMain('stop'),
-              onWrapUp: () => window.api.win.openMain('wrap-up')
+              onStop: stopRunning,
+              onWrapUp: () => window.api.win.openMain('wrap-up'),
+              onComplete: () => window.api.win.openMain('stop')
             })}
           />
         )}
@@ -247,7 +290,7 @@ export function FloatApp() {
                 </span>
               )}
               <span className="spacer" />
-              <button className="small" onClick={() => window.api.win.openMain('stop')}>
+              <button className="small" onClick={stopRunning}>
                 结束
               </button>
             </div>
@@ -336,21 +379,56 @@ export function FloatApp() {
 
         {captureExpanded ? (
           <form
-            className="float-capture is-expanded"
+            className={`float-capture is-expanded ${captureMode === 'event' ? 'is-event' : ''}`}
             onSubmit={(e) => {
               e.preventDefault()
-              capture()
+              void capture()
             }}
+            onKeyDown={(e) => e.key === 'Escape' && closeCapture()}
           >
+            <div className="float-capture-modes" role="radiogroup" aria-label="记录类型">
+              <button type="button" role="radio" aria-checked={captureMode === 'task'} className={captureMode === 'task' ? 'on' : ''} onClick={() => setCaptureMode('task')}>
+                速记
+              </button>
+              <button type="button" role="radio" aria-checked={captureMode === 'event'} className={captureMode === 'event' ? 'on' : ''} onClick={() => setCaptureMode('event')}>
+                固定日程
+              </button>
+              <span className="spacer" />
+              <button type="button" className="link" onClick={closeCapture}>
+                收起
+              </button>
+            </div>
             <input
               ref={inputRef}
-              aria-label="速记"
-              placeholder={smart.busy ? 'AI 解析中…' : '输入内容后按回车保存'}
+              aria-label={captureMode === 'event' ? '日程名称' : '速记'}
+              placeholder={
+                captureMode === 'event'
+                  ? '日程名称，如：期末考、组会'
+                  : smart.busy
+                    ? 'AI 解析中…'
+                    : smart.aiOn
+                      ? '输入待办或固定日程，回车解析'
+                      : '输入内容后按回车保存'
+              }
               value={text}
               disabled={smart.busy}
               onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => e.key === 'Escape' && closeCapture()}
             />
+            {captureMode === 'event' && (
+              <div className="float-event-fields">
+                <div className="float-event-row">
+                  <input type="date" aria-label="日期" required value={eventDate} max="9999-12-31" onChange={(e) => setEventDate(e.target.value)} />
+                  <input type="time" aria-label="开始" required value={eventStart} onChange={(e) => setEventStart(e.target.value)} />
+                  <input type="time" aria-label="结束" required value={eventEnd} onChange={(e) => setEventEnd(e.target.value)} />
+                </div>
+                <div className="float-event-row">
+                  <input aria-label="地点" placeholder="地点（可选）" value={eventLoc} onChange={(e) => setEventLoc(e.target.value)} />
+                  <button type="submit" className="small" disabled={!text.trim()}>
+                    添加
+                  </button>
+                </div>
+              </div>
+            )}
           </form>
         ) : (
           !smart.pending && (

@@ -51,6 +51,15 @@ const tray = new DesktopTray({
   toggleCapture: () => windows.revealFloat(true),
   revealFloat: () => windows.revealFloat(),
   concealFloat: () => windows.concealFloat(),
+  stopRunning: () => {
+    try {
+      time.stop({})
+      windows.broadcastDataChanged()
+      tick()
+    } catch {
+      // ignore if already stopped
+    }
+  },
   sendCommand: (cmd) => windows.sendCommand(cmd),
   requestUpdateRestart: () => updates?.requestTrayRestart()
 })
