@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { CaptureDraft, CaptureHabit, CaptureReparse, Category, Task, TaskInput } from '@shared/types'
-import { formatMinutes, parseMinutes } from '@shared/format'
+import { formatMinutes, parseMinutes, todayLocal } from '@shared/format'
+import { combineDateClock } from '@shared/plan'
 import { errorText } from './ui'
 import './capture.css'
 
@@ -8,7 +9,7 @@ import './capture.css'
  * 速记：开了 AI 解析时先拆字段给用户确认，否则直接存原文。
  * AI 失败时不丢内容，照样存原文并告知。
  */
-export function useSmartCapture(opts: { defaults?: TaskInput; onSaved: (t: Task, msg: string) => void; onError: (msg: string) => void }) {
+export function useSmartCapture(opts: { defaults?: TaskInput; onSaved: (t: Task | null, msg: string) => void; onError: (msg: string) => void }) {
   const [aiOn, setAiOn] = useState(false)
   const [busy, setBusy] = useState(false)
   const [pending, setPending] = useState<Pending | null>(null)
@@ -54,29 +55,52 @@ export function useSmartCapture(opts: { defaults?: TaskInput; onSaved: (t: Task,
     if (!pending) return
     try {
       const page = opts.defaults ?? {}
-      const t = await window.api.tasks.capture(d.title, {
-        categoryId: d.categoryId,
-        estimateMin: d.estimateMin,
-        dueDate: d.dueDate,
-        reviewDate: d.reviewDate,
-        notes: d.notes,
-        ...page,
-        // 页面带的标签和 AI 拆出的合并
-        tags: [...new Set([...(d.tags ?? []), ...(page.tags ?? [])])]
-      })
-      // 任务已经存好，下面两步失败只提示，不影响保存结果
-      let msg = '已记下'
+      let savedTask: Task | null = null
+      let baseMsg = '已记下'
+      if (d.kind === 'event') {
+        if (!d.eventDate || !d.eventStart || !d.eventEnd) {
+          opts.onError('请填写固定日程的日期和起止时间')
+          return
+        }
+        const s = combineDateClock(d.eventDate, d.eventStart)
+        let e = combineDateClock(d.eventDate, d.eventEnd)
+        if (e <= s) e = new Date(e.getTime() + 86_400_000)
+        await window.api.plan.create({
+          taskId: null,
+          title: d.title,
+          categoryId: d.categoryId ?? page.categoryId ?? null,
+          location: d.eventLocation?.trim() ?? '',
+          startAt: s.toISOString(),
+          endAt: e.toISOString(),
+          fixed: true,
+          remind: d.eventRemind !== false
+        })
+        baseMsg = '已添加固定日程'
+      } else {
+        savedTask = await window.api.tasks.capture(d.title, {
+          categoryId: d.categoryId,
+          estimateMin: d.estimateMin,
+          dueDate: d.dueDate,
+          reviewDate: d.reviewDate,
+          notes: d.notes,
+          ...page,
+          // 页面带的标签和 AI 拆出的合并
+          tags: [...new Set([...(d.tags ?? []), ...(page.tags ?? [])])]
+        })
+      }
+      // 内容已经存好，下面两步失败只提示，不影响保存结果
+      let msg = baseMsg
       try {
         if (pending.habitIds.length) await window.api.habits.markUsed(pending.habitIds)
         if (habit) {
           await window.api.habits.add(habit.text, pending.text, habit.replacesId)
-          msg = habit.replacesId ? '已记下，习惯已更新' : '已记下，也记住了这个习惯'
+          msg = habit.replacesId ? `${baseMsg}，习惯已更新` : `${baseMsg}，也记住了这个习惯`
         }
       } catch (e) {
-        msg = `已记下，但习惯没存上（${errorText(e)}）`
+        msg = `${baseMsg}，但习惯没存上（${errorText(e)}）`
       }
       setPending(null)
-      opts.onSaved(t, msg)
+      opts.onSaved(savedTask, msg)
     } catch (e) {
       opts.onError(errorText(e))
     }
@@ -186,6 +210,25 @@ export function CaptureConfirm({
 
   const habitToSave = sug && remember && habitText.trim() ? { text: habitText.trim(), replacesId: sug.replacesId } : undefined
 
+  const isEvent = d.kind === 'event'
+  const canSubmit = isEvent ? Boolean(d.title.trim() && d.eventDate && d.eventStart && d.eventEnd && !reparsing) : estMin !== undefined && Boolean(d.title.trim()) && !reparsing
+
+  const switchKind = (next: 'task' | 'event') => {
+    if (next === 'event') {
+      setD((x) => ({
+        ...x,
+        kind: 'event',
+        eventDate: x.eventDate || x.dueDate || x.reviewDate || todayLocal(),
+        eventStart: x.eventStart || '14:00',
+        eventEnd: x.eventEnd || '15:00',
+        eventLocation: x.eventLocation ?? '',
+        eventRemind: x.eventRemind ?? true
+      }))
+    } else {
+      setD((x) => ({ ...x, kind: 'task' }))
+    }
+  }
+
   return (
     <form
       className={`capture-confirm ${compact ? 'is-compact' : ''}`}
@@ -193,7 +236,7 @@ export function CaptureConfirm({
       aria-busy={reparsing}
       onSubmit={(e) => {
         e.preventDefault()
-        if (estMin === undefined || !d.title.trim() || reparsing) return
+        if (!canSubmit) return
         smart.confirm(current(), habitToSave)
       }}
       onKeyDown={(e) => {
@@ -210,49 +253,101 @@ export function CaptureConfirm({
           原文：{pending.text}
         </span>
       </div>
+      <div className="segmented cc-kind" role="radiogroup" aria-label="保存类型">
+        <button type="button" role="radio" aria-checked={!isEvent} className={!isEvent ? 'on' : ''} disabled={reparsing} onClick={() => switchKind('task')}>
+          待办任务
+        </button>
+        <button type="button" role="radio" aria-checked={isEvent} className={isEvent ? 'on' : ''} disabled={reparsing} onClick={() => switchKind('event')}>
+          固定日程
+        </button>
+      </div>
       <fieldset className="cc-fields" disabled={reparsing}>
         <label className="field">
           <span>标题</span>
           <input autoFocus value={d.title} onChange={(e) => set('title', e.target.value)} />
         </label>
-        <div className="cc-grid">
-          {!lockCategory && (
+        {isEvent ? (
+          <>
+            <div className="cc-grid">
+              <label className="field">
+                <span>日期</span>
+                <input type="date" required value={d.eventDate ?? ''} max="9999-12-31" onChange={(e) => set('eventDate', e.target.value || null)} />
+              </label>
+              <label className="field">
+                <span>开始</span>
+                <input type="time" required value={d.eventStart ?? ''} onChange={(e) => set('eventStart', e.target.value || null)} />
+              </label>
+              <label className="field">
+                <span>结束</span>
+                <input type="time" required value={d.eventEnd ?? ''} onChange={(e) => set('eventEnd', e.target.value || null)} />
+              </label>
+              {!lockCategory && (
+                <label className="field">
+                  <span>类别</span>
+                  <select value={d.categoryId ?? ''} onChange={(e) => set('categoryId', e.target.value || null)}>
+                    <option value="">未分类</option>
+                    {categories
+                      .filter((c) => !c.archived)
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              )}
+            </div>
             <label className="field">
-              <span>类别</span>
-              <select value={d.categoryId ?? ''} onChange={(e) => set('categoryId', e.target.value || null)}>
-                <option value="">未分类</option>
-                {categories
-                  .filter((c) => !c.archived)
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-              </select>
+              <span>地点（可选）</span>
+              <input value={d.eventLocation ?? ''} placeholder="如：A101、腾讯会议" onChange={(e) => set('eventLocation', e.target.value)} />
             </label>
-          )}
-          <label className="field">
-            <span>估时</span>
-            <input value={est} placeholder="不估" aria-invalid={estMin === undefined} onChange={(e) => setEst(e.target.value)} />
-          </label>
-          <label className="field">
-            <span>截止</span>
-            <input type="date" value={d.dueDate ?? ''} onChange={(e) => set('dueDate', e.target.value || null)} />
-          </label>
-          <label className="field">
-            <span>下次查看</span>
-            <input type="date" value={d.reviewDate ?? ''} onChange={(e) => set('reviewDate', e.target.value || null)} />
-          </label>
-        </div>
-        <label className="field">
-          <span>标签（空格分隔）</span>
-          <input value={tags} onChange={(e) => setTags(e.target.value)} />
-        </label>
-        {(d.notes || !compact) && (
-          <label className="field">
-            <span>备注</span>
-            <input value={d.notes} onChange={(e) => set('notes', e.target.value)} />
-          </label>
+            <label className="check">
+              <input type="checkbox" checked={d.eventRemind !== false} onChange={(e) => set('eventRemind', e.target.checked)} />
+              到点提醒
+            </label>
+          </>
+        ) : (
+          <>
+            <div className="cc-grid">
+              {!lockCategory && (
+                <label className="field">
+                  <span>类别</span>
+                  <select value={d.categoryId ?? ''} onChange={(e) => set('categoryId', e.target.value || null)}>
+                    <option value="">未分类</option>
+                    {categories
+                      .filter((c) => !c.archived)
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              )}
+              <label className="field">
+                <span>估时</span>
+                <input value={est} placeholder="不估" aria-invalid={estMin === undefined} onChange={(e) => setEst(e.target.value)} />
+              </label>
+              <label className="field">
+                <span>截止</span>
+                <input type="date" value={d.dueDate ?? ''} onChange={(e) => set('dueDate', e.target.value || null)} />
+              </label>
+              <label className="field">
+                <span>下次查看</span>
+                <input type="date" value={d.reviewDate ?? ''} onChange={(e) => set('reviewDate', e.target.value || null)} />
+              </label>
+            </div>
+            <label className="field">
+              <span>标签（空格分隔）</span>
+              <input value={tags} onChange={(e) => setTags(e.target.value)} />
+            </label>
+            {(d.notes || !compact) && (
+              <label className="field">
+                <span>备注</span>
+                <input value={d.notes} onChange={(e) => set('notes', e.target.value)} />
+              </label>
+            )}
+          </>
         )}
       </fieldset>
 
@@ -331,7 +426,7 @@ export function CaptureConfirm({
         <button type="button" className="secondary" disabled={reparsing} onClick={smart.keepRaw}>
           只存原文
         </button>
-        <button type="submit" disabled={estMin === undefined || !d.title.trim() || reparsing}>
+        <button type="submit" disabled={!canSubmit}>
           确认保存
         </button>
       </div>

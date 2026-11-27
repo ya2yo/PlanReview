@@ -14,12 +14,18 @@ const habitKey = (i: number) => `h${i + 1}`
 
 function fieldRules(categories: Category[], tags: string[]): string {
   const cats = categories.filter((c) => !c.archived).map((c) => c.name)
-  return `- title: 字符串。任务本身，去掉已经拆出去的日期、时长、#标签等修饰，保持用户的说法，不要改写或扩写。
+  return `- kind: "task" 或 "event"。如果用户写的是绑定具体日期和具体开始时刻的固定日程（如考试、开会、约饭、讲座、看病、上课，例：「下月20号下午2点到4点期末考」「周三10点组会」），填 "event"；普通待办、作业截止（「周五前交报告」）或想法填 "task"。
+- title: 字符串。事项或日程本身，去掉已经拆出去的日期、时间、地点、时长、#标签等修饰，保持用户的说法，不要改写或扩写。
 - category: 字符串或 null。只能从这些类别里选一个：${JSON.stringify(cats)}。拿不准就填 null。
 - tags: 字符串数组。用户写了 #xxx 的直接取出（不带 #）；也可以从已有标签里挑明显相关的：${JSON.stringify(tags.slice(0, 50))}。不要编造新标签。
-- estimateMin: 整数或 null。用户明确说了要多久（如「2h」「半小时」「90分钟」）才填，单位分钟；没说就 null，不要猜。
-- dueDate: 'YYYY-MM-DD' 或 null。用户说了截止（「周五前」「明天交」「10月20号ddl」）才填。
-- reviewDate: 'YYYY-MM-DD' 或 null。用户说的是「某天再看 / 下周想想 / 有空再说」这类，不是截止，就填这里。
+- estimateMin: 整数或 null。kind 为 "task" 且用户明确说了要多久（如「2h」「半小时」「90分钟」）才填，单位分钟；没说就 null，不要猜。
+- dueDate: 'YYYY-MM-DD' 或 null。kind 为 "task" 且用户说了截止（「周五前」「明天交」「10月20号ddl」）才填。
+- reviewDate: 'YYYY-MM-DD' 或 null。kind 为 "task" 且用户说的是「某天再看 / 下周想想 / 有空再说」这类，不是截止，就填这里。
+- eventDate: 'YYYY-MM-DD' 或 null。kind 为 "event" 时填写日程日期；否则 null。
+- eventStart: 'HH:MM'（24 小时制）或 null。kind 为 "event" 时填写开始时刻；否则 null。
+- eventEnd: 'HH:MM'（24 小时制）或 null。kind 为 "event" 时填写结束时刻；只说了开始时间没说结束时间时，按开始后 1 小时估算（不超过 23:59）；否则 null。
+- eventLocation: 字符串。kind 为 "event" 且提到了地点（如教室、会议室、餐厅）才填；否则空字符串。
+- eventRemind: 布尔值。kind 为 "event" 时默认 true，除非用户明确说不用提醒。
 - notes: 字符串。原句里无法放进上面字段、又有用的信息；没有就空字符串。`
 }
 
@@ -53,12 +59,18 @@ ${dateContext(now)}`
 /** 发给模型的上一版结果：用类别名而不是 id */
 function draftForModel(d: CaptureDraft, categories: Category[]) {
   return {
+    kind: d.kind ?? 'task',
     title: d.title,
     category: categories.find((c) => c.id === d.categoryId)?.name ?? null,
     tags: d.tags,
     estimateMin: d.estimateMin,
     dueDate: d.dueDate,
     reviewDate: d.reviewDate,
+    eventDate: d.eventDate ?? null,
+    eventStart: d.eventStart ?? null,
+    eventEnd: d.eventEnd ?? null,
+    eventLocation: d.eventLocation ?? '',
+    eventRemind: d.eventRemind ?? true,
     notes: d.notes
   }
 }
@@ -98,6 +110,20 @@ ${dateContext(now)}`
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
+const CLOCK = /^([01]?\d|2[0-3]):([0-5]\d)$/
+
+function sanitizeClock(v: unknown): string | null {
+  const m = typeof v === 'string' ? v.trim().replace('：', ':').match(CLOCK) : null
+  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : null
+}
+
+function defaultEndClock(start: string): string | null {
+  const [h, m] = start.split(':').map(Number)
+  const total = h * 60 + m
+  const end = Math.min(23 * 60 + 59, total + 60)
+  if (end <= total) return null
+  return `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`
+}
 
 /** 校验并清洗 AI 输出；任何不合规的字段都丢掉，绝不信任 */
 export function sanitizeCapture(raw: unknown, original: string, categories: Category[], tags: string[]): CaptureDraft {
@@ -117,14 +143,26 @@ export function sanitizeCapture(raw: unknown, original: string, categories: Cate
   const known = new Set(tags)
   const cleanTags = [...new Set(rawTags.map((t) => str(t).replace(/^#/, '')).filter((t) => t && t.length <= 30 && (explicit.has(t) || known.has(t))))]
 
+  const eventDate = date(o.eventDate)
+  const eventStart = sanitizeClock(o.eventStart)
+  const rawEventEnd = sanitizeClock(o.eventEnd)
+  const eventEnd = eventStart ? (rawEventEnd && rawEventEnd > eventStart ? rawEventEnd : defaultEndClock(eventStart)) : null
+  const isEvent = o.kind === 'event' && !!eventDate && !!eventStart && !!eventEnd
+
   return {
+    kind: isEvent ? 'event' : 'task',
     title: str(o.title).slice(0, 200) || original.trim(),
     categoryId: cat?.id ?? null,
     tags: cleanTags,
     estimateMin: Number.isFinite(est) && est > 0 && est <= 100 * 60 ? est : null,
     dueDate: date(o.dueDate),
     reviewDate: date(o.reviewDate),
-    notes: str(o.notes).slice(0, 2000)
+    notes: str(o.notes).slice(0, 2000),
+    eventDate: isEvent ? eventDate : null,
+    eventStart: isEvent ? eventStart : null,
+    eventEnd: isEvent ? eventEnd : null,
+    eventLocation: isEvent ? str(o.eventLocation).slice(0, 100) : '',
+    eventRemind: isEvent ? o.eventRemind !== false : true
   }
 }
 

@@ -21,3 +21,5 @@
 .cc-replaces { color: var(--warn); }
 .capture-confirm .form-error { margin: 6px 0 0; }
 .capture-confirm.is-compact .cc-correct-actions button { padding: 3px 10px; }
+.cc-kind { margin-bottom: 10px; }
+.cc-kind button { padding: 4px 10px; font-size: 12px; }

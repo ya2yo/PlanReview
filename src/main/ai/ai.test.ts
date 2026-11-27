@@ -201,6 +201,29 @@ describe('capture', () => {
     expect(d.title).toBe('随便记一下')
     expect(d.categoryId).toBeNull()
     expect(d.estimateMin).toBeNull()
+    expect(d.kind).toBe('task')
+  })
+
+  it('支持识别固定日程，缺少结束时间时默认加 1 小时，日期时间缺失时退回待办', () => {
+    const cats = repo.listCategories()
+    const ev = sanitizeCapture(
+      { kind: 'event', title: '期末考试', category: '学习', eventDate: '2026-12-28', eventStart: '9:00', eventEnd: '', eventLocation: 'A101', eventRemind: true },
+      '12月28日9点期末考试 A101',
+      cats,
+      []
+    )
+    expect(ev).toMatchObject({
+      kind: 'event',
+      title: '期末考试',
+      eventDate: '2026-12-28',
+      eventStart: '09:00',
+      eventEnd: '10:00',
+      eventLocation: 'A101',
+      eventRemind: true
+    })
+    const fallback = sanitizeCapture({ kind: 'event', title: '开会', eventDate: '2026-12-28' }, '开会', cats, [])
+    expect(fallback.kind).toBe('task')
+    expect(fallback.eventDate).toBeNull()
   })
 })
 

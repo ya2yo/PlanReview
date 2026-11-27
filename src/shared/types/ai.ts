@@ -35,6 +35,8 @@ export type AiConfigPatch = Partial<Omit<AiConfigView, 'hasKey' | 'keyEncrypted'
 
 /** AI 从一句速记里拆出来的字段，确认后才写入 */
 export interface CaptureDraft {
+  /** 'task' = 待办任务（默认），'event' = 固定日程 */
+  kind?: 'task' | 'event'
   title: string
   categoryId: string | null
   tags: string[]
@@ -42,6 +44,12 @@ export interface CaptureDraft {
   dueDate: string | null
   reviewDate: string | null
   notes: string
+  /** 固定日程字段（kind === 'event' 时使用） */
+  eventDate?: string | null
+  eventStart?: string | null
+  eventEnd?: string | null
+  eventLocation?: string
+  eventRemind?: boolean
 }
 
 /** 速记解析的结果；habitIds 是这次 AI 说用到的习惯 */
