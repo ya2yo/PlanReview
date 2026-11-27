@@ -1,5 +1,5 @@
 function captionColors(dark: boolean) {
-  return { color: dark ? '#1f1f22' : '#fbfbfa', symbolColor: dark ? '#ecebe8' : '#1f1e1b', height: 34 }
+  return { color: dark ? '#151c14' : '#f5f8f2', symbolColor: dark ? '#e6ede3' : '#1d2b1a', height: 34 }
 }
 
 export function mainWindowChrome(dark: boolean): Pick<Electron.BrowserWindowConstructorOptions, 'backgroundColor' | 'titleBarStyle' | 'titleBarOverlay'> {

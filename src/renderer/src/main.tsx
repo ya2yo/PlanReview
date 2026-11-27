@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { FloatApp } from './float/FloatApp'
 import { TimerOverlay } from './timer/TimerOverlay'
+import './theme-nahida.css'
 
 const route = location.hash
 document.documentElement.classList.toggle('is-float', route === '#float')
