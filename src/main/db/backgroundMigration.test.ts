@@ -33,10 +33,13 @@ function oldDatabase(version = 10) {
 }
 
 function rows(db: DatabaseSync, ignoreLocation = false) {
-  const tables = db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name <> 'background_image' ORDER BY name").all() as { name: string }[]
+  const tables = db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('background_image','schedule_rules') ORDER BY name").all() as { name: string }[]
   return Object.fromEntries(tables.map(({ name }) => [name, db.prepare('SELECT * FROM '+name+' ORDER BY rowid').all().map(row => {
     const value = { ...row }
     if (ignoreLocation && name === 'plan_blocks') delete value.location
+    // 后续迁移新增的列（固定日程 M12）不参与“旧字段逐行不变”的比较
+    if (name === 'plan_blocks') { delete value.fixed; delete value.remind; delete value.rule_id }
+    if (name === 'courses') delete value.remind
     return value
   })]))
 }
@@ -45,8 +48,9 @@ function assertUpgrade(db: DatabaseSync, version: number) {
   const before = rows(db, version === 9)
   expect(Object.keys(before)).toHaveLength(15)
   migrate(db)
-  expect(db.prepare('PRAGMA user_version').get()!.user_version).toBe(Math.max(version,11))
+  expect(db.prepare('PRAGMA user_version').get()!.user_version).toBe(Math.max(version,12))
   expect(db.prepare("SELECT name FROM sqlite_schema WHERE name='background_image'").get()).toBeDefined()
+  expect(db.prepare("SELECT name FROM sqlite_schema WHERE name='schedule_rules'").get()).toBeDefined()
   expect(rows(db, version === 9)).toEqual(before)
   expect(new TimeRepo(db).getSettings()).toMatchObject({ theme:'dark',dayStartHour:7,backgroundMode:'plain',backgroundFit:'cover',backgroundOpacity:60 })
   expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([])
@@ -54,15 +58,15 @@ function assertUpgrade(db: DatabaseSync, version: number) {
   const after = rows(db)
   migrate(db)
   expect(rows(db)).toEqual(after)
-  expect(db.prepare('PRAGMA user_version').get()!.user_version).toBe(Math.max(version,11))
+  expect(db.prepare('PRAGMA user_version').get()!.user_version).toBe(Math.max(version,12))
 }
 
 describe('主窗口背景的真实旧库迁移', () => {
-  it('全新库顺序完成 M1–M11，重复启动不改变数据', () => {
+  it('全新库顺序完成 M1–M12，重复启动不改变数据', () => {
     const db = new DatabaseSync(':memory:')
     try {
       migrate(db)
-      expect(db.prepare('PRAGMA user_version').get()!.user_version).toBe(11)
+      expect(db.prepare('PRAGMA user_version').get()!.user_version).toBe(12)
       expect(db.prepare('SELECT COUNT(*) AS n FROM categories').get()!.n).toBe(5)
       expect(db.prepare('SELECT COUNT(*) AS n FROM background_image').get()!.n).toBe(0)
       const before=rows(db);migrate(db);expect(rows(db)).toEqual(before)
